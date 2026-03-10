@@ -8,4 +8,6 @@ build/
 .eggs/
 *.egg
 test_model.glb
+.env
+.env.*
 .DS_Store

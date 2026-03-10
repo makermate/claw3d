@@ -127,7 +127,13 @@ claw3d/                    # This repo (claw3d CLI)
 curaengine-slicer-api/     # CuraEngine HTTP API (port 8000, sibling folder)
 ```
 
-Skills `3d-ai-forger` and `3d-printing` live in the parent repo (`../3d-ai-forger`, `../3d-printing`) and are synced to the OpenClaw workspace via `./scripts/sync-skills.sh`.
+## Related projects
+
+| Repo | Description |
+|------|-------------|
+| [clarvis-ai](https://github.com/makermate/clarvis-ai) | One-command distro — bundles everything into a single Docker Compose stack |
+| [claw3d-skill](https://github.com/makermate/claw3d-skill) | AI agent instructions that teach OpenClaw how to orchestrate the 3D printing workflow |
+| [curaengine-slicer-api](https://github.com/makermate/curaengine-slicer-api) | CuraEngine REST API for slicing and mesh conversion |
 
 ## License
 
@@ -142,6 +148,5 @@ MIT
 </p>
 
 <p align="center">
-  Built with inspiration from <a href="https://clarv.is">Clarvis</a> — the stable, tested AI 3D printing assistant.<br>
-  Try it at <a href="https://clarv.is">clarv.is</a>
+  For a ready-to-use, anything-to-3D-print experience, check out <a href="https://clarv.is">clarv.is</a>
 </p>
