@@ -1,0 +1,50 @@
+# Override for OpenClaw Docker to enable 3d-ai-forger and 3d-printing skills.
+# Adds FAL_API_KEY and env vars for claw3d CLI.
+#
+# Use with: docker compose -f docker-compose.yml -f docker-compose.claw3d.yml up -d
+#
+# Prerequisites:
+#   1. openclaw:local built (./docker-setup.sh)
+#   2. openclaw:claw3d built (see docs/OPENCLAW_DOCKER.md)
+#   3. OPENCLAW_IMAGE=openclaw:claw3d in .env
+#   4. FAL_API_KEY in .env (for 3d-ai-forger)
+#
+# Slicing: curaengine-slicer-api runs as a companion service. Gateway uses it via CLAW3D_SLICER_URL.
+services:
+  slicer:
+    build:
+      context: ./curaengine-slicer-api
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    image: openclaw:slicer
+    container_name: openclaw-slicer
+    # No ports exposed — slicer only reachable by gateway via internal network (slicer:8000)
+    restart: unless-stopped
+
+  openclaw-gateway:
+    image: openclaw:claw3d
+    depends_on:
+      - slicer
+    environment:
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      CLAW3D_PROVIDER: ${CLAW3D_PROVIDER:-fal}
+      FAL_API_KEY: ${FAL_API_KEY:-}
+      REPLICATE_API_TOKEN: ${REPLICATE_API_TOKEN:-}
+      CLAW3D_SLICER_URL: ${CLAW3D_SLICER_URL:-http://slicer:8000}
+      CLAW3D_DIRECTORY_PROVIDERS: ${CLAW3D_DIRECTORY_PROVIDERS:-thingiverse}
+      THINGIVERSE_ACCESS_TOKEN: ${THINGIVERSE_ACCESS_TOKEN:-}
+      CLAW3D_PRINTER: ${CLAW3D_PRINTER:-}
+      CLAW3D_DEBUG: ${CLAW3D_DEBUG:-1}
+      # Persist claw3d config (printers, profiles) inside OpenClaw volume
+      CLAW3D_CONFIG_PATH: /home/node/.openclaw/claw3d/config.json
+
+  openclaw-cli:
+    image: openclaw:claw3d
+    depends_on:
+      - slicer
+    environment:
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      CLAW3D_PROVIDER: ${CLAW3D_PROVIDER:-fal}
+      CLAW3D_SLICER_URL: ${CLAW3D_SLICER_URL:-http://slicer:8000}
+      CLAW3D_DIRECTORY_PROVIDERS: ${CLAW3D_DIRECTORY_PROVIDERS:-thingiverse}
+      THINGIVERSE_ACCESS_TOKEN: ${THINGIVERSE_ACCESS_TOKEN:-}

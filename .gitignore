@@ -1,0 +1,11 @@
+.claude/
+.cursor/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+test_model.glb
+.DS_Store

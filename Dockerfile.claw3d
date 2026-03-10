@@ -1,0 +1,30 @@
+# Extends OpenClaw gateway image with claw3d CLI for the 3d-ai-forger and 3d-printing skills.
+# Requires openclaw:local (build via docker-setup.sh in openclaw-base first).
+#
+# Build from claw3d dir:
+#   docker build -f Dockerfile.claw3d -t openclaw:claw3d .
+#
+# Slicing: use remote curaengine-slicer-api (run via docker-compose.claw3d.yml).
+# No CuraEngine in this image — keeps image small and avoids glibc issues.
+ARG OPENCLAW_BASE=openclaw:local
+
+FROM ${OPENCLAW_BASE}
+
+USER root
+
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-venv \
+    xvfb \
+    xauth \
+    ffmpeg \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+
+# Install claw3d from this repo (works before PyPI publish)
+COPY pyproject.toml ./
+COPY src ./src
+RUN pip3 install --no-cache-dir --break-system-packages .
+
+USER node

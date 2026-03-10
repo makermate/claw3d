@@ -1,0 +1,30 @@
+# Override for OpenClaw Docker — Cloud slicing (no local slicer).
+# Slicing uses the cloud slicer when CLAW3D_CLOUD_SLICER_URL is set.
+# Coming soon: set CLAW3D_CLOUD_SLICER_URL when the cloud API is available.
+#
+# Use with: docker compose -f docker-compose.yml -f docker-compose.claw3d.yml up -d
+#
+# No slicer container — lighter stack, works on ARM without amd64 emulation for CuraEngine.
+services:
+  openclaw-gateway:
+    image: openclaw:claw3d
+    environment:
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      CLAW3D_PROVIDER: ${CLAW3D_PROVIDER:-fal}
+      FAL_API_KEY: ${FAL_API_KEY:-}
+      REPLICATE_API_TOKEN: ${REPLICATE_API_TOKEN:-}
+      CLAW3D_SLICER_URL: ${CLAW3D_CLOUD_SLICER_URL:-}
+      CLAW3D_DIRECTORY_PROVIDERS: ${CLAW3D_DIRECTORY_PROVIDERS:-thingiverse}
+      THINGIVERSE_ACCESS_TOKEN: ${THINGIVERSE_ACCESS_TOKEN:-}
+      CLAW3D_PRINTER: ${CLAW3D_PRINTER:-}
+      CLAW3D_DEBUG: ${CLAW3D_DEBUG:-1}
+      CLAW3D_CONFIG_PATH: /home/node/.openclaw/claw3d/config.json
+
+  openclaw-cli:
+    image: openclaw:claw3d
+    environment:
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      CLAW3D_PROVIDER: ${CLAW3D_PROVIDER:-fal}
+      CLAW3D_SLICER_URL: ${CLAW3D_CLOUD_SLICER_URL:-}
+      CLAW3D_DIRECTORY_PROVIDERS: ${CLAW3D_DIRECTORY_PROVIDERS:-thingiverse}
+      THINGIVERSE_ACCESS_TOKEN: ${THINGIVERSE_ACCESS_TOKEN:-}
