@@ -330,23 +330,6 @@ if not all(o in existing for o in required_origins):
     cui["allowedOrigins"] = list(set(existing + required_origins))
     changed = True
 
-# DM/group policy: open access for personal use (no pairing required)
-channels = cfg.get("channels", {})
-for ch_name, ch_cfg in channels.items():
-    if isinstance(ch_cfg, dict):
-        if ch_cfg.get("dmPolicy") != "open":
-            ch_cfg["dmPolicy"] = "open"
-            changed = True
-        if ch_cfg.get("allowFrom") != ["*"]:
-            ch_cfg["allowFrom"] = ["*"]
-            changed = True
-        if ch_cfg.get("groupPolicy") != "open":
-            ch_cfg["groupPolicy"] = "open"
-            changed = True
-        if ch_cfg.get("groupAllowFrom") != ["*"]:
-            ch_cfg["groupAllowFrom"] = ["*"]
-            changed = True
-
 if changed:
     with open(config_path, "w") as f:
         json.dump(cfg, f, indent=2)
