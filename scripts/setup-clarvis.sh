@@ -321,6 +321,15 @@ if image.get("maxBytes") != 20971520:
     image["maxBytes"] = 20971520
     changed = True
 
+# Control UI allowed origins (required when gateway binds to LAN in Docker)
+gw = cfg.setdefault("gateway", {})
+cui = gw.setdefault("controlUi", {})
+required_origins = ["http://localhost:18789", "http://127.0.0.1:18789"]
+existing = cui.get("allowedOrigins", [])
+if not all(o in existing for o in required_origins):
+    cui["allowedOrigins"] = list(set(existing + required_origins))
+    changed = True
+
 if changed:
     with open(config_path, "w") as f:
         json.dump(cfg, f, indent=2)
