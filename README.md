@@ -8,6 +8,19 @@ Open-source OpenClaw skill for converting sketches/images to 3D models and print
 
 ---
 
+<table>
+<tr>
+<td align="center"><strong>Sketch / Image → 3D</strong></td>
+<td align="center"><strong>Modify 3D Models</strong></td>
+<td align="center"><strong>Multiply, Slice & Print</strong></td>
+</tr>
+<tr>
+<td><img src="assets/demos/sketch_to_3d.gif" alt="Sketch to 3D" width="280"></td>
+<td><img src="assets/demos/modify_3d.gif" alt="Modify 3D" width="280"></td>
+<td><img src="assets/demos/multiply_slice_print.gif" alt="Multiply, Slice & Print" width="280"></td>
+</tr>
+</table>
+
 ## What It Does
 
 1. **Convert** — Sketch/image or text prompt → 3D model (GLB) via FAL.ai (FLUX + Tripo)
@@ -77,6 +90,12 @@ docker compose up -d
 ```
 
 Then create a slicing profile via `claw3d profile create --from-3mf settings.3mf --name my_printer` or `POST /profiles/from-3mf`.
+
+<details>
+<summary><strong>Creating a printer profile for slicing</strong></summary>
+<br>
+<img src="assets/demos/create_printer_profile.gif" alt="Create printer profile" width="600">
+</details>
 
 ## OpenClaw Skill
 
