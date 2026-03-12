@@ -303,8 +303,29 @@ def _run_convert(parsed, output_path, provider):
 
         output_path.write_bytes(glb_bytes)
         _bake_yup_to_zup(output_path)
+
+        # Rescale AI output to match original model's dimensions (AI outputs ~1-unit bounding box)
+        try:
+            import trimesh
+            orig = trimesh.load(str(glb_path), file_type="glb", force="mesh")
+            if hasattr(orig, "geometry"):
+                orig = trimesh.util.concatenate([m for m in orig.geometry.values() if isinstance(m, trimesh.Trimesh)])
+            edited = trimesh.load(str(output_path), file_type="glb", force="mesh")
+            if hasattr(edited, "geometry"):
+                edited = trimesh.util.concatenate([m for m in edited.geometry.values() if isinstance(m, trimesh.Trimesh)])
+            orig_diag = float(sum(x**2 for x in orig.extents) ** 0.5)
+            edit_diag = float(sum(x**2 for x in edited.extents) ** 0.5)
+            if edit_diag > 1e-6 and orig_diag > 1e-6:
+                scale = orig_diag / edit_diag
+                if abs(scale - 1.0) > 0.01:  # only rescale if meaningfully different
+                    edited.apply_scale(scale)
+                    edited.export(str(output_path), file_type="glb")
+                    print(f"Rescaled edited model {scale:.1f}x to match original dimensions", file=sys.stderr)
+        except Exception as e:
+            print(f"Warning: Could not rescale edited model: {e}", file=sys.stderr)
+
         _write_source_json(output_path, provider.provider_id)
-        print(f"Wrote {output_path} ({len(glb_bytes)} bytes) [edit-3d flow]")
+        print(f"Wrote {output_path} ({output_path.stat().st_size} bytes) [edit-3d flow]")
         return 0
 
     # --- Multiview flow: unified image → enhance → split → multiview_to_3d ---

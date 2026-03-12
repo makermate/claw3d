@@ -40,12 +40,16 @@ LIGHTING = [
 
 
 def _look_at(eye: np.ndarray, target: np.ndarray, up: np.ndarray) -> np.ndarray:
-    """4x4 camera-to-world matrix: camera at eye looking at target."""
+    """4x4 camera-to-world matrix: camera at eye looking at target.
+
+    OpenGL convention: camera looks along local -Z, +X is right, +Y is up.
+    The resulting matrix must be a proper rotation (det = +1).
+    """
     fwd = target - eye
     fwd = fwd / (np.linalg.norm(fwd) + 1e-8)
-    right = np.cross(up, fwd)
+    right = np.cross(fwd, up)
     right = right / (np.linalg.norm(right) + 1e-8)
-    up_w = np.cross(fwd, right)
+    up_w = np.cross(right, fwd)
     m = np.eye(4)
     m[:3, 0] = right
     m[:3, 1] = up_w
@@ -294,8 +298,8 @@ def _render_turntable(
         for d, col, label in _AXIS_DEFS:
             sx = float(np.dot(d, cam_right))
             sy = float(np.dot(d, cam_up))
-            # Image is horizontally flipped → negate sx; image y goes down → negate sy
-            px = _ox + int(-sx * _AXIS_L)
+            # Image y-axis goes down → negate sy
+            px = _ox + int(sx * _AXIS_L)
             py = _oy + int(-sy * _AXIS_L)
             draw.line([(_ox, _oy), (px, py)], fill=col, width=2)
             draw.ellipse([(px - 3, py - 3), (px + 3, py + 3)], fill=col)
@@ -313,9 +317,7 @@ def _render_turntable(
             pose = _look_at(eye, cam_target, up)
             scene.set_pose(cam_node, pose)
             color, _ = renderer.render(scene)
-            # Horizontal flip (pyrender/OpenGL convention vs image/video expectation)
-            flipped = np.ascontiguousarray(color[:, ::-1, :])
-            frames.append(_draw_axis_indicator(flipped, pose))
+            frames.append(_draw_axis_indicator(color, pose))
     finally:
         renderer.delete()
 

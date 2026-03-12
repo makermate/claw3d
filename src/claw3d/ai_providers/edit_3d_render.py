@@ -1,11 +1,12 @@
 """Edit 3D — render views from GLB for 3d-to-3d pipeline.
 
-Fixed camera + model rotation (validated vs Hunyuan expectations):
-- Camera at 15° elevation (on sphere, from -Z axis), looking at center
-- Model rotations: front=105°, back=285°, left=195° (left is 180° from front)
-- Orthographic projection
-- Front/Back/Left views (Hunyuan skips Right)
-- 1024x1024 per view, black background
+Camera orbits the model at spherical coordinates (matching iOS SceneKit impl):
+- Elevation: 15° above horizon
+- Azimuth offset: 15° (slight perspective shift)
+- Front: base 0° → effective 15°
+- Back: base 180° → effective 195°
+- Left: base 90° → effective 105°
+- Orthographic projection, 1024x1024 per view, black background
 """
 
 import io
@@ -17,22 +18,37 @@ from typing import Tuple
 import numpy as np
 import trimesh
 
-# Front/back/left model Y-rotations (degrees): front=105°, back=285°, left=195° (180° from front)
-VIEWS = [("front", 105), ("back", 285), ("left", 195)]
+# Camera orbits at these base azimuths (+ AZIMUTH_OFFSET_DEG)
+VIEWS = [("front", 0), ("back", 180), ("left", 90)]
 VIEW_RESOLUTION = 1024
 ELEVATION_DEG = 15.0
+AZIMUTH_OFFSET_DEG = 15.0
 ORTHO_SCALE_FACTOR = 1.2
 EDIT_WHITE_ROUGHNESS = 0.7
 EDIT_WHITE_METALNESS = 0.0
 
 
+def _camera_eye(base_azimuth_deg: float, distance: float) -> np.ndarray:
+    """Camera position on sphere: elevation + azimuth (matching iOS SceneKit)."""
+    az = math.radians(base_azimuth_deg + AZIMUTH_OFFSET_DEG)
+    el = math.radians(ELEVATION_DEG)
+    x = distance * math.cos(el) * math.sin(az)
+    y = distance * math.sin(el)
+    z = distance * math.cos(el) * math.cos(az)
+    return np.array([x, y, z])
+
+
 def _look_at(eye: np.ndarray, target: np.ndarray, up: np.ndarray) -> np.ndarray:
-    """4x4 camera-to-world matrix: camera at eye looking at target."""
+    """4x4 camera-to-world matrix: camera at eye looking at target.
+
+    OpenGL convention: camera looks along local -Z, +X is right, +Y is up.
+    Uses cross(fwd, up) for right vector to ensure det = +1.
+    """
     fwd = target - eye
     fwd = fwd / (np.linalg.norm(fwd) + 1e-8)
-    right = np.cross(up, fwd)
+    right = np.cross(fwd, up)
     right = right / (np.linalg.norm(right) + 1e-8)
-    up_w = np.cross(fwd, right)
+    up_w = np.cross(right, fwd)
     m = np.eye(4)
     m[:3, 0] = right
     m[:3, 1] = up_w
@@ -48,20 +64,8 @@ def _light_pose_from_direction(dx: float, dy: float, dz: float, distance: float)
     return _look_at(d * distance, np.zeros(3), np.array([0.0, 1.0, 0.0]))
 
 
-def _rotation_y(angle_deg: float) -> np.ndarray:
-    """4x4 rotation matrix around Y axis (vertical). Angle in degrees."""
-    a = math.radians(angle_deg)
-    c, s = math.cos(a), math.sin(a)
-    m = np.eye(4)
-    m[0, 0] = c
-    m[0, 2] = s
-    m[2, 0] = -s
-    m[2, 2] = c
-    return m
-
-
 def _load_mesh(glb_path: Path) -> trimesh.Trimesh:
-    """Load GLB as single trimesh, centered."""
+    """Load GLB as single trimesh, centered. Converts Z-up → Y-up for pyrender."""
     mesh = trimesh.load(glb_path, file_type="glb", force="mesh")
     if hasattr(mesh, "geometry"):
         mesh = trimesh.util.concatenate(
@@ -69,12 +73,15 @@ def _load_mesh(glb_path: Path) -> trimesh.Trimesh:
         )
     if not isinstance(mesh, trimesh.Trimesh):
         raise ValueError("Could not load mesh from GLB")
+    # All stored models use Z-up (slicer convention). Convert to Y-up for pyrender.
+    R = trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0])
+    mesh.apply_transform(R)
     mesh.vertices -= mesh.centroid
     return mesh
 
 
 def _render_views_pyrender(mesh: trimesh.Trimesh) -> dict[str, bytes]:
-    """Render front, back, left: camera at 15° elevation from -Z, model rotates."""
+    """Render front, back, left: camera orbits model at spherical coordinates."""
     import pyrender
     from PIL import Image
 
@@ -87,14 +94,13 @@ def _render_views_pyrender(mesh: trimesh.Trimesh) -> dict[str, bytes]:
 
     bounds = mesh.bounds
     extents = bounds[1] - bounds[0]
-    # Use diagonal of bounding box so tall/rotated models stay fully framed in all views
     diagonal = float(np.linalg.norm(extents))
     if diagonal < 0.01:
         diagonal = 1.0
 
     ortho_half = (diagonal / 2) * ORTHO_SCALE_FACTOR
     distance = diagonal * 2.0
-    dist = diagonal * 2.5
+    light_dist = diagonal * 2.5
 
     white_material = pyrender.MetallicRoughnessMaterial(
         baseColorFactor=np.array([1.0, 1.0, 1.0, 1.0], dtype=np.float32),
@@ -112,13 +118,8 @@ def _render_views_pyrender(mesh: trimesh.Trimesh) -> dict[str, bytes]:
             mesh.visual.face_colors = np.tile(w, (nf, 1))
     mesh_pr = pyrender.Mesh.from_trimesh(mesh, material=white_material)
 
-    # Camera at 15° elevation: from -Z axis, lift toward +Y. Unit pos = (0, sin(15°), -cos(15°))
-    el_rad = math.radians(ELEVATION_DEG)
-    camera_pos = (0.0, math.sin(el_rad), -math.cos(el_rad))
-    eye = np.array(camera_pos, dtype=float) * distance
     center = np.zeros(3)
     up = np.array([0.0, 1.0, 0.0])
-    cam_pose = _look_at(eye, center, up)
 
     try:
         renderer = pyrender.OffscreenRenderer(VIEW_RESOLUTION, VIEW_RESOLUTION)
@@ -129,23 +130,27 @@ def _render_views_pyrender(mesh: trimesh.Trimesh) -> dict[str, bytes]:
 
     rendered = {}
     try:
-        for view_name, model_rotation_deg in VIEWS:
+        for view_name, base_azimuth in VIEWS:
             view_scene = pyrender.Scene(
                 ambient_light=np.array([0.4, 0.4, 0.4]),
                 bg_color=np.array([0.0, 0.0, 0.0]),
             )
-            mesh_pose = _rotation_y(model_rotation_deg)
-            view_scene.add(mesh_pr, pose=mesh_pose)
+            # Model at origin, no rotation
+            view_scene.add(mesh_pr, pose=np.eye(4))
+            # Lights
             for (dx, dy, dz), intensity in [
                 ((5, 5, 5), 1.5),
                 ((-5, 3, -5), 0.8),
                 ((0, 5, -5), 1.2),
             ]:
-                light_pose = _light_pose_from_direction(dx, dy, dz, dist)
+                light_pose = _light_pose_from_direction(dx, dy, dz, light_dist)
                 view_scene.add(
                     pyrender.DirectionalLight(color=np.ones(3), intensity=intensity),
                     pose=light_pose,
                 )
+            # Camera orbits model
+            eye = _camera_eye(base_azimuth, distance)
+            cam_pose = _look_at(eye, center, up)
             camera = pyrender.OrthographicCamera(
                 xmag=ortho_half,
                 ymag=ortho_half,

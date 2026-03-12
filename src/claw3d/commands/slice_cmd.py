@@ -383,6 +383,21 @@ def run(args: list[str]) -> int:
 
     print(f"Wrote {out} ({len(r.content)} bytes)")
 
+    # Print estimates from slicer API
+    est_time = st.get("estimated_time_formatted")
+    est_grams = st.get("estimated_filament_grams")
+    est_meters = st.get("estimated_filament_meters")
+    layers = st.get("layer_count")
+    parts = []
+    if est_time:
+        parts.append(f"Print time: {est_time}")
+    if est_grams is not None and est_meters is not None:
+        parts.append(f"Filament: {est_meters:.1f}m ({est_grams:.0f}g)")
+    if layers is not None:
+        parts.append(f"Layers: {layers}")
+    if parts:
+        print(f"[estimates] {' | '.join(parts)}")
+
     # ── Save slice config sidecar for re-slice reuse ───────────────────────
     _save_slice_config(inp, {
         "max_dimension_mm": max_dim,
