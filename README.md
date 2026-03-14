@@ -129,8 +129,31 @@ Full guides:
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `FAL_API_KEY` | Yes | — | FAL.ai API key |
+| `GEMINI_API_KEY` | No | — | Gemini API key for image analysis + video frame selection |
+| `MINIMAX_API_KEY` | No | — | MiniMax API key for image analysis (alternative to Gemini) |
 | `CLAW3D_SLICER_URL` | No | `http://localhost:8000` | CuraEngine API URL |
 | `CLAW3D_PRINTER` | No | — | Default printer `ip:port` |
+
+## Analysis Layer
+
+The analysis layer classifies user images (sketch vs photo, intent detection) to decide the right workflow. It supports multiple providers:
+
+| Provider | Image Analysis | Video Frame Selection | Setup |
+|----------|:-:|:-:|-------|
+| **Gemini** (2.5 Flash) | ✓ | ✓ | `claw3d configure analysis --gemini-api-key <KEY>` |
+| **MiniMax** (M2.5) | ✓ | — | `claw3d configure analysis --minimax-api-key <KEY>` |
+| **Native** (skill agent) | ✓ | — | `claw3d configure analysis --mode native` |
+
+In `auto` mode (default), claw3d tries Gemini first, then MiniMax, then falls back to native mode. You can force a specific provider:
+
+```bash
+# Use MiniMax for analysis
+export MINIMAX_API_KEY=your-key
+claw3d configure analysis --mode minimax
+
+# Or set via config
+claw3d configure analysis --minimax-api-key <KEY>
+```
 
 ## Project Structure
 

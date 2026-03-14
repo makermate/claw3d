@@ -183,22 +183,52 @@ def set_gemini_api_key(key: Optional[str]) -> None:
     save_config(cfg)
 
 
-def get_analysis_mode() -> str:
-    """Get analysis mode: 'auto' | 'native' | 'gemini'.
+def get_minimax_api_key() -> Optional[str]:
+    """Get MiniMax API key for analysis commands.
 
-    auto   (default) — use Gemini if GEMINI_API_KEY is set, else native
-    native           — always use the skill agent's own reasoning (no Gemini call)
-    gemini           — require Gemini; error if key not configured
+    Checked in order:
+      1. CLAW3D_MINIMAX_API_KEY env var
+      2. MINIMAX_API_KEY env var
+      3. minimax_api_key in config file
+    """
+    import os
+    key = (
+        os.environ.get("CLAW3D_MINIMAX_API_KEY")
+        or os.environ.get("MINIMAX_API_KEY")
+    )
+    if key:
+        return key.strip() or None
+    cfg = load_config()
+    return cfg.get("minimax_api_key") or None
+
+
+def set_minimax_api_key(key: Optional[str]) -> None:
+    """Store MiniMax API key in config file."""
+    cfg = load_config()
+    if key:
+        cfg["minimax_api_key"] = key.strip()
+    else:
+        cfg.pop("minimax_api_key", None)
+    save_config(cfg)
+
+
+def get_analysis_mode() -> str:
+    """Get analysis mode: 'auto' | 'native' | 'gemini' | 'minimax'.
+
+    auto    (default) — use Gemini if key set, else MiniMax if key set, else native
+    native            — always use the skill agent's own reasoning (no API call)
+    gemini            — require Gemini; error if key not configured
+    minimax           — require MiniMax; error if key not configured
     """
     cfg = load_config()
     mode = cfg.get("analysis_mode", "auto").strip().lower()
-    return mode if mode in ("auto", "native", "gemini") else "auto"
+    return mode if mode in ("auto", "native", "gemini", "minimax") else "auto"
 
 
 def set_analysis_mode(mode: str) -> None:
-    """Set analysis mode: 'auto', 'native', or 'gemini'."""
-    if mode not in ("auto", "native", "gemini"):
-        raise ValueError(f"Invalid analysis mode: {mode!r}. Choose: auto, native, gemini")
+    """Set analysis mode: 'auto', 'native', 'gemini', or 'minimax'."""
+    if mode not in ("auto", "native", "gemini", "minimax"):
+        raise ValueError(f"Invalid analysis mode: {mode!r}. Choose: auto, native, gemini, minimax")
     cfg = load_config()
     cfg["analysis_mode"] = mode
     save_config(cfg)

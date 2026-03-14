@@ -167,34 +167,43 @@ def _run_backends() -> int:
 
 
 def _run_analysis(args: list[str]) -> int:
-    """Configure analysis layer (Gemini key + mode).
+    """Configure analysis layer (Gemini/MiniMax key + mode).
 
     claw3d configure analysis                           Show status
     claw3d configure analysis --gemini-api-key <KEY>   Set Gemini key
-    claw3d configure analysis --mode <auto|native|gemini>  Set mode
-    claw3d configure analysis --clear                  Remove Gemini key
+    claw3d configure analysis --minimax-api-key <KEY>  Set MiniMax key
+    claw3d configure analysis --mode <auto|native|gemini|minimax>  Set mode
+    claw3d configure analysis --clear                  Remove all analysis API keys
     """
     import argparse as _ap
-    from ..config import get_gemini_api_key, set_gemini_api_key, get_analysis_mode, set_analysis_mode
+    from ..config import (
+        get_gemini_api_key, set_gemini_api_key,
+        get_minimax_api_key, set_minimax_api_key,
+        get_analysis_mode, set_analysis_mode,
+    )
 
     parser = _ap.ArgumentParser(prog="claw3d configure analysis")
     parser.add_argument("--gemini-api-key", default=None, metavar="KEY",
                         help="Gemini API key (from https://aistudio.google.com/apikey)")
+    parser.add_argument("--minimax-api-key", default=None, metavar="KEY",
+                        help="MiniMax API key (from https://platform.minimaxi.com)")
     parser.add_argument(
-        "--mode", default=None, choices=["auto", "native", "gemini"],
+        "--mode", default=None, choices=["auto", "native", "gemini", "minimax"],
         help=(
-            "auto   (default): use Gemini if key set, else native | "
-            "native: always use skill agent's own AI (no Gemini call) | "
-            "gemini: require Gemini, error if key missing"
+            "auto    (default): use Gemini if key set, else MiniMax, else native | "
+            "native:  always use skill agent's own AI (no API call) | "
+            "gemini:  require Gemini, error if key missing | "
+            "minimax: require MiniMax, error if key missing"
         ),
     )
     parser.add_argument("--status", action="store_true", help="Show current analysis configuration")
-    parser.add_argument("--clear", action="store_true", help="Remove stored Gemini API key")
+    parser.add_argument("--clear", action="store_true", help="Remove stored API keys")
     parsed = parser.parse_args(args)
 
     if parsed.clear:
         set_gemini_api_key(None)
-        print("Gemini API key cleared.")
+        set_minimax_api_key(None)
+        print("Analysis API keys cleared (Gemini + MiniMax).")
         return 0
 
     if parsed.gemini_api_key:
@@ -203,12 +212,25 @@ def _run_analysis(args: list[str]) -> int:
             print("Error: API key cannot be empty", file=sys.stderr)
             return 1
         set_gemini_api_key(key)
-        # Auto-set mode to 'gemini' if explicitly providing a key and mode is native
         if get_analysis_mode() == "native":
             set_analysis_mode("auto")
             print("Analysis mode reset to 'auto' (was 'native').")
         print("Gemini API key saved.")
         print("Enables: image intent analysis, video hero-frame selection.")
+        print("Test it: claw3d analyze --input <image.jpg> --pretty")
+        return 0
+
+    if parsed.minimax_api_key:
+        key = parsed.minimax_api_key.strip()
+        if not key:
+            print("Error: API key cannot be empty", file=sys.stderr)
+            return 1
+        set_minimax_api_key(key)
+        if get_analysis_mode() == "native":
+            set_analysis_mode("auto")
+            print("Analysis mode reset to 'auto' (was 'native').")
+        print("MiniMax API key saved.")
+        print("Enables: image intent analysis (MiniMax-M2.5 vision).")
         print("Test it: claw3d analyze --input <image.jpg> --pretty")
         return 0
 
@@ -219,44 +241,50 @@ def _run_analysis(args: list[str]) -> int:
             print(f"Error: {e}", file=sys.stderr)
             return 1
         mode_desc = {
-            "auto": "Gemini if key available, else skill agent",
-            "native": "Always use skill agent's own AI (no Gemini)",
+            "auto": "Gemini if key available, else MiniMax, else skill agent",
+            "native": "Always use skill agent's own AI (no API calls)",
             "gemini": "Always use Gemini (error if key missing)",
+            "minimax": "Always use MiniMax (error if key missing)",
         }[parsed.mode]
         print(f"Analysis mode set to '{parsed.mode}': {mode_desc}")
         return 0
 
     # --status or no args: show current state
-    key = get_gemini_api_key()
+    gemini_key = get_gemini_api_key()
+    minimax_key = get_minimax_api_key()
     mode = get_analysis_mode()
     print("claw3d Analysis Layer")
     print()
     print(f"  Mode:    {mode}")
     mode_labels = {
-        "auto":   "Gemini if key set, else skill agent's own AI",
-        "native": "Always skill agent's own AI (no Gemini call)",
-        "gemini": "Always Gemini (error if key missing)",
+        "auto":    "Gemini if key set, else MiniMax if key set, else skill agent's own AI",
+        "native":  "Always skill agent's own AI (no API call)",
+        "gemini":  "Always Gemini (error if key missing)",
+        "minimax": "Always MiniMax (error if key missing)",
     }
     print(f"           {mode_labels.get(mode, '')}")
     print()
-    if key:
-        masked = key[:8] + "..." + key[-4:] if len(key) > 12 else "***"
+    if gemini_key:
+        masked = gemini_key[:8] + "..." + gemini_key[-4:] if len(gemini_key) > 12 else "***"
         print(f"  Gemini:  ✓ Configured ({masked})")
     else:
         print("  Gemini:  ✗ Not configured")
-        if mode != "native":
-            print()
-            print("  To enable Gemini (recommended for video + consistent analysis):")
-            print("    1. Free API key: https://aistudio.google.com/apikey")
-            print("    2. claw3d configure analysis --gemini-api-key <KEY>")
-            print("       OR: set env var GEMINI_API_KEY=<KEY>")
-    print()
-    print("  To use your own AI for analysis (if it's multimodal):")
-    print("    claw3d configure analysis --mode native")
+    if minimax_key:
+        masked = minimax_key[:8] + "..." + minimax_key[-4:] if len(minimax_key) > 12 else "***"
+        print(f"  MiniMax: ✓ Configured ({masked})")
+    else:
+        print("  MiniMax: ✗ Not configured")
+    if not gemini_key and not minimax_key and mode != "native":
+        print()
+        print("  To enable analysis (at least one recommended):")
+        print("    Gemini:  claw3d configure analysis --gemini-api-key <KEY>")
+        print("             Free key: https://aistudio.google.com/apikey")
+        print("    MiniMax: claw3d configure analysis --minimax-api-key <KEY>")
+        print("             Get key: https://platform.minimaxi.com")
     print()
     print("  Commands:")
     print("    claw3d analyze --input <image>         → intent JSON")
-    print("    claw3d extract-frame --input <video>   → best frame image")
+    print("    claw3d extract-frame --input <video>   → best frame image (Gemini only)")
     return 0
 
 
@@ -273,18 +301,20 @@ Usage:
   claw3d configure models       Show model options per step
   claw3d configure models <step> <model_id>   Set model for a step
   claw3d configure backends     Show printer protocols (Moonraker, PrusaLink)
-  claw3d configure analysis     Show analysis (Gemini) configuration
+  claw3d configure analysis     Show analysis configuration
   claw3d configure analysis --gemini-api-key <KEY>   Set Gemini API key
-  claw3d configure analysis --clear                  Remove Gemini API key
+  claw3d configure analysis --minimax-api-key <KEY>  Set MiniMax API key
+  claw3d configure analysis --clear                  Remove all analysis API keys
 
 Providers (AI generation — FAL_API_KEY):
   fal       FAL.ai (default) — required for convert, sketch, 3D generation
   replicate Replicate (coming soon)
 
-Analysis layer (GEMINI_API_KEY — optional but recommended):
-  Gemini 2.5 Flash powers: image intent analysis, video hero-frame selection.
-  Works with ANY underlying AI model. Free tier available.
-  Get key: https://aistudio.google.com/apikey
+Analysis layer (optional but recommended):
+  Gemini 2.5 Flash: image intent analysis + video hero-frame selection.
+    Get key: https://aistudio.google.com/apikey
+  MiniMax-M2.5: image intent analysis (alternative to Gemini).
+    Get key: https://platform.minimaxi.com
 
 Printer backends:
   moonraker Moonraker (recommended) — Klipper/Fluidd/Mainsail

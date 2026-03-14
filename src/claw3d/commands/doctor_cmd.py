@@ -42,11 +42,16 @@ def run(args: list[str]) -> int:
     if not fal_key:
         all_ok = False
 
-    from ..config import get_gemini_api_key
+    from ..config import get_gemini_api_key, get_minimax_api_key
     gemini_key = get_gemini_api_key()
     _check("GEMINI_API_KEY", bool(gemini_key),
            "configured" if gemini_key else "not set (video analysis will use native mode)",
            warn=not gemini_key)
+
+    minimax_key = get_minimax_api_key()
+    _check("MINIMAX_API_KEY", bool(minimax_key),
+           "configured" if minimax_key else "not set (optional — alternative to Gemini for image analysis)",
+           warn=False)
 
     thingi_key = os.environ.get("THINGIVERSE_ACCESS_TOKEN", "")
     _check("THINGIVERSE_ACCESS_TOKEN", bool(thingi_key),
